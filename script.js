@@ -548,7 +548,7 @@
         }
 
         const start_date = (startInput && startInput.value) || "2020-01-01";
-        const end_date   = (endInput   && endInput.value)   || "2025-12-31";
+        const end_date   = (endInput   && endInput.value)   || new Date().toISOString().slice(0, 10);
 
         if (loadingDiv) loadingDiv.style.display = "block";
         displayDiv.innerHTML = "";
@@ -568,7 +568,7 @@
 
         const data = result.data;
         const freq = data.frequency         || 0;
-        const art  = data.avgResolutionDays || 0;
+        const art  = data.avgResolutionDays ?? "—";
         const open = data.openEvents        || 0;
 
         const html = `
@@ -646,7 +646,7 @@
 
         const result = await supplyManagerFetch('regionalRiskHeatmap', {
             startDate: '2020-01-01',
-            endDate: '2025-12-31'
+            endDate: new Date().toISOString().slice(0, 10)
         });
 
         if (!result?.success) {
@@ -734,7 +734,7 @@ function renderRegionalRiskHeatmapChart(data, totalDisruptions) {
 async function loadSeverityStackedBar() {
     const result = await supplyManagerFetch("disruptionEventsDisplay", {
         startDate: "2020-01-01",
-        endDate: "2025-12-31"
+        endDate: new Date().toISOString().slice(0, 10)
     });
 
     if (!result.success || !result.data || !result.data.SeverityDistribution) {
@@ -802,6 +802,7 @@ async function loadSeverityStackedBar() {
     });
 }
 document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('metrics-display')) window.loadDisruptionMetrics();
     const heatmapCard = document.getElementById('regional-heatmap-card');
     if (heatmapCard && typeof window.loadRegionalRiskHeatmap === 'function') {
         window.loadRegionalRiskHeatmap();

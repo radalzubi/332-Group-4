@@ -1,16 +1,22 @@
 <?php
 date_default_timezone_set('America/New_York');
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 //actual_supply_chain_manager.php
 session_start();
+header('Content-Type: application/json');
+if (($_SESSION['role'] ?? null) !== 'scm') {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'This dashboard requires a matching role.']);
+    exit;
+}
+session_write_close();
 
 // Database connection ($conn), configured in config.php
 require_once __DIR__ . '/config.php';
 
-header('Content-Type: application/json');
 
 if (!$conn || $conn->connect_error) {
     echo json_encode([
@@ -50,6 +56,9 @@ switch ($action) {
         break;
     case 'transactionsExamination':
         transactionsExamination($conn);
+        break;
+    case 'getDisruptionMetrics':
+        getDisruptionMetrics($conn);
         break;
     case 'alertsOngoingDisruptions':
         alertsOngoingDisruptions($conn);
@@ -708,12 +717,49 @@ function regionalRiskHeatmap($conn) {
 }
 
 // ALERTS
+// Count events once, even when several companies were affected.
+function getDisruptionMetrics($conn) {
+    $start = $_POST['start_date'] ?? '1000-01-01';
+    $end = $_POST['end_date'] ?? date('Y-m-d');
+    foreach ([$start, $end] as $day) {
+        if (!is_string($day) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $day, $parts)
+            || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+            echo json_encode(['success' => false, 'error' => 'Choose valid calendar dates.']);
+            return;
+        }
+    }
+    if ($start > $end) {
+        echo json_encode(['success' => false, 'error' => 'Choose the earlier date first.']);
+        return;
+    }
+    $stmt = $conn->prepare("
+        SELECT COUNT(*) AS frequency,
+               AVG(CASE WHEN EventRecoveryDate <= CURRENT_DATE
+                        THEN DATEDIFF(EventRecoveryDate, EventDate) END) AS avgResolutionDays,
+               COUNT(CASE WHEN EventRecoveryDate IS NULL OR EventRecoveryDate > CURRENT_DATE
+                          THEN 1 END) AS openEvents
+        FROM DisruptionEvent WHERE EventDate BETWEEN ? AND ?
+    ");
+    if (!$stmt || !$stmt->bind_param('ss', $start, $end) || !$stmt->execute()) {
+        echo json_encode(['success' => false, 'error' => 'Unable to read the event history.']);
+        return;
+    }
+    $row = $stmt->get_result()->fetch_assoc();
+    $row['frequency'] = (int)$row['frequency'];
+    $row['openEvents'] = (int)$row['openEvents'];
+    if ($row['avgResolutionDays'] !== null) {
+        $row['avgResolutionDays'] = (float)$row['avgResolutionDays'];
+    }
+    echo json_encode(['success' => true, 'data' => $row]);
+}
+
 function alertsOngoingDisruptions($conn) {
     $response = [
     'success' => true,
     'data' => [] ];
     $sql = "
-    SELECT c.CompanyName, de.EventID, de.EventDate AS StartDate, dc.CategoryName
+    SELECT c.CompanyName, de.EventID, de.EventDate AS StartDate, de.EventDate,
+           dc.CategoryName, dc.Description, ic.ImpactLevel AS Severity
     FROM DisruptionEvent de
     JOIN DisruptionCategory dc ON de.CategoryID = dc.CategoryID
     JOIN ImpactsCompany ic ON de.EventID = ic.EventID
@@ -787,10 +833,10 @@ function transactionsExamination($conn) {
             AND (
                 ls.CountryName = '$locEsc'
                 OR ls.ContinentName = '$locEsc'
-                OR ls.CityName = '$locEsc'
+                OR ls.City = '$locEsc'
                 OR ld.CountryName = '$locEsc'
                 OR ld.ContinentName = '$locEsc'
-                OR ld.CityName = '$locEsc'
+                OR ld.City = '$locEsc'
             )
         ";
     }

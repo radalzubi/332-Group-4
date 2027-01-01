@@ -1,20 +1,26 @@
 <?php
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 // actual_senior_manager.php
 session_start();
+header('Content-Type: application/json');
+if (($_SESSION['role'] ?? null) !== 'senior') {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'This dashboard requires a matching role.']);
+    exit;
+}
+session_write_close();
 
 // Database connection ($conn), configured in config.php
 require_once __DIR__ . '/config.php';
 
-header('Content-Type: application/json');
 
 if ($conn->connect_error) {
     echo json_encode([
         "success" => false,
-        "error"   => "Database connection failed: " . $conn->connect_error
+        "error"   => "Database connection failed"
     ]);
     exit();
 }

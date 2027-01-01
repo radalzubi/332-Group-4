@@ -4,18 +4,19 @@
 
 **A course-built ERP interface for investigating supply-chain disruptions and company performance.**
 
-Software implementation and project leadership by [Rad AlZubi](https://github.com/radalzubi). Developed within Purdue IE 332's six-person Group 4; the course-team roster and existing SQL/source credits are retained below.
+I led Purdue IE 332’s six-person Group 4. My contributions included the [initial PHP interface](https://github.com/radalzubi/332-Group-4/commit/eb080a8), [shared database configuration](https://github.com/radalzubi/332-Group-4/commit/8362b4e), [demo login configuration](https://github.com/radalzubi/332-Group-4/commit/f0ea12b) and [CI tests](https://github.com/radalzubi/332-Group-4/commit/73b982a). The dashboards and SQL were a team effort. The [roster](#team), [progress notes](A3%20Documentation.txt) and original query files preserve those credits.
 
-**Implemented:** manager dashboards, company/dependency lookups, disruption metrics, financial views and update forms using PHP, MySQL and JavaScript.
+## Follow one late shipment
 
-**Stage:** academic project. The database schema and seed data are not included, and the demo authentication is not production user management. CI covers syntax and a limited smoke flow.
+The [synthetic MySQL demo](demo/schema.sql) recreates the tables used by the PHP handlers. These fictional records were added for local review after the course. The original course database remains separate.
 
-**Start here:** [application](index.php) · [senior-manager API](ajax_handler_senior_managers.php) · [team progress notes](A3%20Documentation.txt)
+| Open this view | Look for | Check against the data |
+| --- | --- | --- |
+| Senior Manager → network | Four companies, four dependencies, average health 80 | Four current-quarter scores of 80, 70, 90 and 80 |
+| Senior Manager → distributors | Demo Transit leads with 200 units and averages one day late | Shipment 101 delivered 120 on time. Shipment 102 delivered 80 two days late. |
+| Supply Chain Manager → alerts | A route closure affects Demo Transit | Event 401 remains open. Event 402 ended after three days. |
 
----
-
-
-A role-based supply chain ERP web app built by a team of six for Purdue's IE 332 (ERP/SCM systems) course. Users log in as either a **Senior Manager** or a **Supply Chain Manager** and get a dashboard over a relational model of companies, supply dependencies, shipments, financial reports and disruption events. The app is a PHP/MySQL back end that serves JSON to a vanilla JavaScript front end rendered with Chart.js and Plotly.
+[Run the demo](#running-locally) · [Read the SQL](demo/schema.sql) · [Inspect the checks](demo/check.sh)
 
 ## Features
 
@@ -41,15 +42,7 @@ An operations view for monitoring disruptions and looking up individual companie
 
 ## Architecture
 
-```
-Browser (index.php + script.js)
-   |  fetch() with action=<name>
-   v
-ajax_handler_*.php  -- mysqli -->  MySQL database
-   |
-   v
-JSON response -> rendered as tables, Chart.js and Plotly charts
-```
+The manager dashboards send an action to a PHP handler. Each handler verifies the session role, queries MySQL and returns JSON for the tables and charts.
 
 - **`index.php`** handles session login, role checks and logout, and renders one of four views by `?page=`: `login`, `erp` (senior manager), `scm` (supply chain manager) and `company_search`. Access to each view is gated on the session role. The senior manager panels and their JavaScript live inline in this file.
 - **AJAX handlers** receive an `action` parameter, dispatch to a function per feature, run the SQL through `mysqli` and return JSON. `ajax_handler_senior_managers.php` serves the senior dashboard and `ajax_handler_supply_chain_managers.php` serves the supply chain dashboard.
@@ -65,7 +58,7 @@ JSON response -> rendered as tables, Chart.js and Plotly charts
 
 ## Data model
 
-The SQL references these tables (the schema itself is not in this repo): `Company`, `Location`, `DependsOn`, `Manufacturer`, `Distributor`, `Retailer`, `Product`, `SuppliesProduct`, `Shipping`, `Receiving`, `InventoryTransaction`, `FinancialReport`, `DisruptionEvent`, `DisruptionCategory` and `ImpactsCompany`. The supply chain handler also creates `CompanyUpdates` and `TransactionDrafts` on first use.
+The [demo schema](demo/schema.sql) defines `Company`, `Location`, `DependsOn`, `Manufacturer`, `Distributor`, `Retailer`, `Product`, `SuppliesProduct`, `Shipping`, `Receiving`, `InventoryTransaction`, `InventoryAdjustment`, `FinancialReport`, `DisruptionEvent`, `DisruptionCategory` and `ImpactsCompany`. The supply chain handler also creates `CompanyUpdates` and `TransactionDrafts` on first use.
 
 ## Repository layout
 
@@ -83,17 +76,25 @@ The SQL references these tables (the schema itself is not in this repo): `Compan
 
 ## Running locally
 
-The database schema and seed data are **not included** in this repo, so you need to supply your own MySQL database with the tables listed above before the dashboards return data.
+Use Bash, PHP 8.4 with `mysqli` and `mysqlnd`, curl and a running local Docker engine. Start the demo from the repository root.
 
-1. Install PHP (with the `mysqli` extension) and MySQL.
-2. Create a database and load a schema matching the tables above.
-3. Point the app at your database with the `DB_HOST`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` environment variables, which `config.php` reads. Without them it falls back to placeholder values.
-4. From the repo root, start a PHP server with those variables set (plus the demo login variables described below): `DB_HOST=127.0.0.1 DB_USER=... DB_PASSWORD=... DB_NAME=... php -S localhost:8000`
-5. Open `http://localhost:8000/index.php`. The page loads Chart.js and Plotly from CDNs, so it needs internet access.
+```bash
+bash demo/run.sh
+```
 
-CI (`.github/workflows/ci.yml`) runs `php -l` on every PHP file outside `legacy/` and `node --check` on `script.js`. It also starts the built-in server with no database and checks that the login page renders, that both handlers return a JSON error, and that the demo logins work only with the credentials set in the environment.
+Open [the local app](http://127.0.0.1:8088/index.php). The terminal prints a fresh login for each role. The script starts an isolated MySQL 8.4 container on a random loopback port and serves the active PHP and frontend files on port 8088. The first run downloads the database image. Charts load from external CDNs.
 
-Login uses one demo account per role. Set its credentials through environment variables, alongside the `DB_*` ones: `DEMO_SENIOR_USERNAME` / `DEMO_SENIOR_PASSWORD` for the Senior Manager dashboard and `DEMO_SCM_USERNAME` / `DEMO_SCM_PASSWORD` for the Supply Chain Manager dashboard. A role with no credentials set can't log in. That suits a course demo; a production deployment would add real user management.
+Press Ctrl+C to stop the server and discard the demo database. This academic application uses temporary demo accounts. Keep it local and use fictional data.
+
+To check both roles against a new database, install `jq` and run the following check.
+
+```bash
+bash demo/run.sh --check
+```
+
+The [CI workflow](.github/workflows/ci.yml) runs the same checks alongside PHP lint, JavaScript syntax checks and login tests without MySQL. The checks cover the example totals, unresolved alerts, a shipment location filter and rejection of requests from the wrong role.
+
+To use a separate empty development database, load `demo/schema.sql` once and set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. Configure each demo account through `DEMO_SENIOR_USERNAME`, `DEMO_SENIOR_PASSWORD`, `DEMO_SCM_USERNAME` and `DEMO_SCM_PASSWORD`. A role without both values cannot log in.
 
 ## Team
 

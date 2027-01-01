@@ -20,5 +20,6 @@ $conn = @new mysqli(
     db_setting('DB_HOST', 'localhost'),
     db_setting('DB_USER', 'your_db_user'),
     db_setting('DB_PASSWORD', 'your_db_password'),
-    db_setting('DB_NAME', 'your_db_name')
+    db_setting('DB_NAME', 'your_db_name'),
+    (int) db_setting('DB_PORT', (string) ini_get('mysqli.default_port'))
 );

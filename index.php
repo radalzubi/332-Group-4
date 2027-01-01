@@ -32,6 +32,7 @@ if ($page === 'do_login') {
             continue;
         }
         if (hash_equals($expected_user, $username) && hash_equals($expected_pass, $password)) {
+            session_regenerate_id(true);
             $_SESSION['role'] = $account_role;
             $_SESSION['username'] = $account['username'];
             header("Location: index.php?page=" . $account['page']);
@@ -87,7 +88,6 @@ if ($page === 'company_search' && $role !== 'scm') {
  </script>
 </head>
 
-<script src="script.js" defer></script>
 
 </head>
 <body class="app-body">
@@ -206,7 +206,7 @@ if ($page === 'company_search' && $role !== 'scm') {
                     <label>From:</label>
                     <input type="date" id="disruption-start-date" value="2019-01-01">
                     <label>To:</label>
-                    <input type="date" id="disruption-end-date" value="2025-12-31">
+                    <input type="date" id="disruption-end-date" value="<?= date('Y-m-d') ?>">
                     <input type="text" id="disruption-company-filter" placeholder="Filter by company name or ID">
                     <button onclick="disruptionFrequency()" class="btn-load">View</button>
                 </div>
@@ -301,7 +301,7 @@ if ($page === 'company_search' && $role !== 'scm') {
                     <label>From:</label>
                     <input type="date" id="finance-start-date" value="2020-01-01">
                     <label>To:</label>
-                    <input type="date" id="finance-end-date" value="2025-12-31">
+                    <input type="date" id="finance-end-date" value="<?= date('Y-m-d') ?>">
                     <button onclick="avgFinancialHealth()" class="btn-load">View</button>
                 </div>
                 <div id="financial-health-display" style="margin-top: 15px;">
@@ -350,7 +350,7 @@ async function avgFinancialHealth() {
 
     // Call backend
     const startDate = document.getElementById('finance-start-date')?.value || '2020-01-01';
-    const endDate   = document.getElementById('finance-end-date')?.value || '2025-12-31';
+    const endDate   = document.getElementById('finance-end-date')?.value || '<?= date('Y-m-d') ?>';
 
     const result = await managerFetch('avg_financial_health', {
         startDate,
@@ -736,7 +736,7 @@ async function addNewCompany() {
 
         const result = await managerFetch('regional_disruptions', {
             startDate: '2020-01-01',
-            endDate: '2025-12-31'
+            endDate: '<?= date('Y-m-d') ?>'
         });
         
         if (!result.success || !Array.isArray(result.data)) {
@@ -808,7 +808,7 @@ async function addNewCompany() {
         display.innerHTML = '<div class="loading">Plotting disruption frequency...</div>';
 
         const startDateValue = startDate ? startDate.value : '2019-01-01';
-        const endDateValue = endDate ? endDate.value : '2025-12-31';
+        const endDateValue = endDate ? endDate.value : '<?= date('Y-m-d') ?>';
         const companyQuery = companyFilter ? companyFilter.value.trim() : '';
 
         const result = await managerFetch('disruption_frequency', {
@@ -1351,7 +1351,12 @@ window.addEventListener('DOMContentLoaded', function () {
     <!-- Disruption Metrics panel -->
         <div class="panel-wide">
             <h2>Disruption Metrics</h2>
-            <p>HDR, ART, TD, DSD</p>
+            <div class="date-range-controls">
+                <label>From <input type="date" id="metric-start-date" value="2020-01-01"></label>
+                <label>To <input type="date" id="metric-end-date" value="<?= date('Y-m-d') ?>"></label>
+                <button class="btn-load" onclick="loadDisruptionMetrics()">Update totals</button>
+            </div>
+            <div id="metrics-display" aria-live="polite"></div>
 
             <div id="charts-disruptions" style="padding: 20px;">
                 <div class="disruptions-123">
@@ -1402,7 +1407,7 @@ window.addEventListener('DOMContentLoaded', function () {
                         <label for="company-start-date">From:</label>
                         <input type="date" id="company-start-date" value="2020-01-01">
                         <label for="company-end-date">To:</label>
-                        <input type="date" id="company-end-date" value="2025-12-31">
+                        <input type="date" id="company-end-date" value="<?= date('Y-m-d') ?>">
                         <span style="color: #9ca3af; font-size: 0.85rem;">Transaction history date specification<span>
                     </div>
                     <div id="company-results"></div>
@@ -1441,7 +1446,7 @@ async function loadHighImpactDisruptions() {
 
     const result = await supplyManagerFetch('disruptionEventsDisplay', {
         startDate: '2020-01-01',
-        endDate: '2025-12-31'
+        endDate: '<?= date('Y-m-d') ?>'
     });
 
     if (!result.success || !result.data || !Array.isArray(result.data.SeverityDistribution)) {
@@ -1535,7 +1540,7 @@ async function loadAverageRecoveryTimes() {
 
 const result = await supplyManagerFetch('disruptionEventsDisplay' , {
     start_date: '2020-01-01' ,
-    end_date: '2025-12-31'
+    end_date: '<?= date('Y-m-d') ?>'
 });
 
 let artValues =[];
@@ -1589,7 +1594,7 @@ async function disruptionFrequencyByCompany() {
     display.innerHTML = '<div class="loading">Loading disruption frequency by company...</div>';
 
     const startDate = document.getElementById('disruption-start-date')?.value || '2020-01-01';
-    const endDate   = document.getElementById('disruption-end-date')?.value || '2025-12-31';
+    const endDate   = document.getElementById('disruption-end-date')?.value || '<?= date('Y-m-d') ?>';
 
     const result = await supplyManagerFetch('disruptionEventsDisplay', {
         start_date: startDate,
@@ -1700,7 +1705,7 @@ async function loadTotalDowntime() {
 
 const result = await supplyManagerFetch('disruptionEventsDisplay' , {
     start_date: '2020-01-01' ,
-    end_date: '2025-12-31'
+    end_date: '<?= date('Y-m-d') ?>'
 });
 
 let totaldowntimeValues =[];

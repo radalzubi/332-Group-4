@@ -13,8 +13,7 @@ jobs:
     name: Lint and smoke-test (PHP 8.4)
     runs-on: ubuntu-latest
     env:
-      # No database runs in CI: these point at a closed port, so the app's
-      # "database unavailable" paths are what gets exercised.
+      # This job runs without a database. The separate demo job covers live queries.
       DB_HOST: 127.0.0.1
       DB_USER: ci
       DB_PASSWORD: ci
@@ -58,7 +57,7 @@ jobs:
           grep -q 'id="login-form"' login.html
           if grep -E 'Fatal error|Warning:|Uncaught' login.html; then exit 1; fi
 
-      - name: Handlers return a JSON error without a database
+      - name: Handlers refuse anonymous requests before accessing the database
         run: |
           for handler in ajax_handler_senior_managers.php ajax_handler_supply_chain_managers.php; do
             curl -s -X POST -d action=get_network_overview "http://127.0.0.1:8000/$handler" > response.json
@@ -92,3 +91,17 @@ jobs:
       - name: Server log
         if: always()
         run: cat php-server.log 2>/dev/null || echo "(server never started)"
+
+  demo:
+    name: Exercise both dashboards against MySQL 8.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mysqli
+          coverage: none
+      - name: Verify the synthetic distributor, open alert and role checks
+        run: bash demo/run.sh --check
